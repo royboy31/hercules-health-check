@@ -1,0 +1,28 @@
+# hercules-uptime-monitor — near-real-time downtime alerting for the 3 Hercules sites.
+# Deployed ONLY via GitHub Actions (.github/workflows/deploy-worker.yml) — house rule.
+# Secrets (set once with `npx wrangler secret put <NAME> --env production` from this dir):
+#   BREVO_API_KEY  — transactional email
+#   TEST_TOKEN     — gates the /simulate and /test-alert endpoints
+
+name = "hercules-uptime-monitor"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[env.production]
+workers_dev = true
+
+[[env.production.kv_namespaces]]
+binding = "STATE_KV"
+id = "50f0b6abd00e49ecaff89f672d1fea28"
+
+# Cloudflare REPLACES the entire registered cron list on every deploy — if this
+# worker ever gains a second cron it MUST be added to this same list.
+[env.production.triggers]
+crons = ["* * * * *"]
+
+[env.production.vars]
+ALERT_EMAILS = "kamindudushmantha@gmail.com,roy@perelweb.studio"
+SENDER_EMAIL = "info@hercules-merchandise.de"
+SENDER_NAME = "Hercules Uptime"
+DOWN_THRESHOLD = "3"
+REMINDER_MINUTES = "30"

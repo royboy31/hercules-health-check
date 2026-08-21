@@ -1,0 +1,9 @@
+{
+  "name": "hercules-uptime-monitor",
+  "private": true,
+  "description": "Cron-driven uptime monitor for the Hercules sites (separate Astro + WordPress checks per locale), alerts via Brevo",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260801.0",
+    "wrangler": "^4.0.0"
+  }
+}
