@@ -1,0 +1,96 @@
+name: Staging Index Canary
+
+# Catches the failure mode CI gates cannot: a staging artifact that reached
+# Cloudflare without passing through deploy.yml. On 2026-08-27 the UK staging
+# project was serving a production-mode build with `index, follow` on all 153
+# pages; no CI run had deployed to staging in the preceding ten days, so the
+# in-workflow artifact gate would never have fired. This canary fetches the live
+# hosts instead of the artifact, so it sees whatever is actually served.
+#
+# Alerting: a red run emails the repo owner through GitHub's own
+# failed-workflow notification. No secrets needed.
+
+on:
+  schedule:
+    # 06:00 UTC daily, before the Belgian working day.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check every staging host is non-indexable
+        run: |
+          set -u
+          fail=0
+
+          # A page is non-indexable if EITHER the X-Robots-Tag header or the
+          # robots meta says noindex. Google applies the more restrictive of the
+          # two, so one is enough: hash deployments are covered by Cloudflare's
+          # header, the project alias and the custom staging domain by the
+          # PUBLIC_IS_STAGING build guard.
+          check_staging() {
+            host="$1"
+            hdr=$(mktemp); body=$(mktemp)
+            code=$(curl -sS -o "$body" -D "$hdr" -w '%{http_code}' --max-time 30 "https://$host/?canary=$GITHUB_RUN_ID" || echo 000)
+            xrobots=$(grep -i '^x-robots-tag:' "$hdr" | tr -d '\r' | head -1)
+            meta=$(grep -o '<meta name="robots" content="[^"]*"' "$body" | head -1)
+            if [ "$code" != "200" ]; then
+              echo "::warning::$host returned HTTP $code — cannot judge indexability"
+              return 0
+            fi
+            case "$xrobots$meta" in
+              *noindex*) echo "OK   $host  [${xrobots:-no header}] [${meta:-no meta}]" ;;
+              *) echo "::error::$host is INDEXABLE — [${xrobots:-no header}] [${meta:-no meta}]"; fail=1 ;;
+            esac
+          }
+
+          # A production host must stay indexable. This is the inverse alarm: it
+          # fires if a staging noindex ever leaks into a production build.
+          check_production() {
+            host="$1"
+            hdr=$(mktemp); body=$(mktemp)
+            code=$(curl -sS -o "$body" -D "$hdr" -w '%{http_code}' --max-time 30 "https://$host/?canary=$GITHUB_RUN_ID" || echo 000)
+            xrobots=$(grep -i '^x-robots-tag:' "$hdr" | tr -d '\r' | head -1)
+            meta=$(grep -o '<meta name="robots" content="[^"]*"' "$body" | head -1)
+            robots=$(curl -sS --max-time 30 "https://$host/robots.txt" || true)
+            if [ "$code" != "200" ]; then
+              echo "::warning::$host returned HTTP $code — cannot judge indexability"
+              return 0
+            fi
+            case "$xrobots$meta" in
+              *noindex*) echo "::error::$host is NOT indexable — [${xrobots:-no header}] [${meta:-no meta}]"; fail=1 ;;
+              *) echo "OK   $host  [${meta:-no meta}]" ;;
+            esac
+            if printf '%s\n' "$robots" | grep -qx 'Disallow: /'; then
+              echo "::error::$host robots.txt carries a site-wide 'Disallow: /'"
+              fail=1
+            fi
+          }
+
+          echo "--- staging hosts (must be non-indexable) ---"
+          check_staging hercules-fr-staging.pages.dev
+          check_staging staging.hercules-merchandising.fr
+          check_staging hercules-uk-staging-e9z.pages.dev
+          check_staging staging.hercules-merchandise.co.uk
+          check_staging hercules-de-staging.pages.dev
+          check_staging staging.hercules-merchandise.de
+
+          echo "--- production hosts (must stay indexable) ---"
+          check_production hercules-merchandising.fr
+          check_production hercules-merchandise.co.uk
+          check_production hercules-merchandise.de
+
+          # Raw production Pages aliases. Reported, not enforced: they are
+          # crawlable duplicates canonicalised to the real domains, and what to
+          # do about them is an open decision, not a regression to alarm on.
+          echo "--- raw production aliases (report only) ---"
+          for host in hercules-fr.pages.dev hercules-uk.pages.dev hercules-de-live.pages.dev; do
+            meta=$(curl -sS --max-time 30 "https://$host/?canary=$GITHUB_RUN_ID" | grep -o '<meta name="robots" content="[^"]*"' | head -1)
+            echo "     $host  [${meta:-no meta}]"
+          done
+
+          exit $fail
