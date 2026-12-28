@@ -91,7 +91,7 @@ export const SITES: Record<string, SiteConfig> = {
         expectedAddons: [
           { id: 386, name: 'Textile quality', displayType: 'image_selector', parentId: 0, optionCount: 6, optionNames: ['Promotional t-shirt white (150 gsm)', 'Promotional t-shirt colour (150 gsm)', 'Premium t-shirt white (180 gsm)', 'Premium t-shirt colour (180 gsm)', 'Organic cotton t-shirt white (180 gsm)', 'Organic cotton t-shirt colour (180 gsm)'] },
           { id: 388, name: 'Front print size', displayType: 'image_selector', parentId: 0, optionCount: 4, optionNames: ['Belly (size A4)', 'Chest (Size A6)', 'Large print (size A3)', 'No print'] },
-          { id: 389, name: 'Back print size', displayType: 'image_selector', parentId: 0, optionCount: 4, optionNames: ['Belly (size A4)', 'Small logo (Size A6)', 'Large print (size A3)', 'No print'] },
+          { id: 389, name: 'Back print size', displayType: 'image_selector', parentId: 0, optionCount: 4, optionNames: ['Large logo (size A4)', 'Small logo (Size A6)', 'Large print (size A3)', 'No print'] },
           { id: 390, name: 'Sleeve print size', displayType: 'image_selector', parentId: 0, optionCount: 4, optionNames: ['Both sleeves', 'Right sleeve', 'Left sleeve', 'No prints'] },
         ],
         expectedVariationCount: 1,
